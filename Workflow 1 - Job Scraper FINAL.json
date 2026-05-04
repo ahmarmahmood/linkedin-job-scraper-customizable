@@ -1,0 +1,339 @@
+{
+  "name": "Workflow 1 - Job Scraper FINAL",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "ad112c8d-25b1-475a-9b70-bccd6c0eff04",
+      "name": "Daily 9AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://remotive.com/remote-jobs/feed",
+        "options": {}
+      },
+      "id": "4e3edd09-689f-4644-8a81-a193ec5a1978",
+      "name": "RSS Remotive",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "18573b5e-9c35-4d30-a5a1-3b5ff30bd0c9",
+      "name": "Merge All Feeds",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2.1,
+      "position": [
+        352,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Filter & Tag Jobs - No HTTP calls, pure logic only\nconst includeKeywords = [\n  'data engineer', 'data analyst', 'power bi', 'business intelligence',\n  'azure', 'databricks', 'python developer', 'automation engineer',\n  'etl', 'elt', 'analytics engineer', 'bi developer', 'data architect',\n  'data platform', 'cloud engineer', 'reporting analyst', 'solutions architect'\n];\nconst excludeKeywords = [\n  'india', 'bangalore', 'bengaluru', 'mumbai', 'delhi', 'hyderabad',\n  'chennai', 'pune', 'kolkata', 'noida', 'gurgaon',\n  'junior', 'intern', 'internship', 'entry level', 'fresher',\n  'romanian', 'german', 'french', 'spanish', 'portuguese',\n  'dutch', 'italian', 'polish', 'arabic'\n];\nconst seen = new Set();\nconst results = [];\nfor (const item of $input.all()) {\n  const title = (item.json.title || '').trim();\n  const link = (item.json.link || item.json.url || '').trim();\n  const description = (item.json.contentSnippet || item.json.content || item.json.summary || '')\n    .replace(/<[^>]+>/g, '').substring(0, 600);\n  const pubDate = item.json.pubDate || item.json.isoDate || '';\n  const creator = item.json.creator || item.json.author || '';\n  if (!title || !link || seen.has(link)) continue;\n  seen.add(link);\n  // Platform detection\n  const linkLower = link.toLowerCase();\n  let platform = 'Unknown';\n  if (linkLower.includes('remotive')) platform = 'Remotive';\n  else if (linkLower.includes('himalayas')) platform = 'Himalayas';\n  else if (linkLower.includes('remoteok')) platform = 'RemoteOK';\n  else if (linkLower.includes('jobicy')) platform = 'Jobicy';\n  else if (linkLower.includes('remotefirstjobs')) platform = 'RemoteFirstJobs';\n  const combined = (title + ' ' + description).toLowerCase();\n  if (excludeKeywords.some(kw => combined.includes(kw))) continue;\n  if (!includeKeywords.some(kw => combined.includes(kw))) continue;\n  results.push({\n    json: {\n      title,\n      company: creator,\n      link,\n      description,\n      pubDate,\n      platform,\n      scrapedAt: new Date().toISOString()\n    }\n  });\n}\n// Limit to top 5 per platform\nconst seen2 = {};\nconst limited = [];\nfor (const r of results) {\n  const p = r.json.platform;\n  if (!seen2[p]) seen2[p] = 0;\n  if (seen2[p] < 5) {\n    limited.push(r);\n    seen2[p]++;\n  }\n}\nconsole.log('Total jobs after filtering:', limited.length);\nreturn limited.length > 0\n  ? limited\n  : [{ json: { message: 'No relevant jobs found today', count: 0 } }];"
+      },
+      "id": "cebc8a0f-bc56-4144-be3a-808f5345aac0",
+      "name": "Filter & Tag Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        -176
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "MlWB1y-IH3w5rSq-w11v7",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/MlWB1y-IH3w5rSq-w11v7",
+          "cachedResultName": "Workflow 2 - AI Scorer & Applicator FINALL"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1184,
+        112
+      ],
+      "id": "9ed079bd-0cf1-4b05-8b42-3fa658b80e0a",
+      "name": "Call 'Workflow 2 - AI Scorer & Applicator FINALL'"
+    },
+    {
+      "parameters": {
+        "url": "https://jobicy.com/?feed=job_feed&job_category=data",
+        "options": {}
+      },
+      "id": "45ac79f7-0ad0-4d69-bef4-356778a890ee",
+      "name": "RSSJOBICY",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://himalayas.app/jobs/rss",
+        "options": {}
+      },
+      "id": "dcabe74c-96cf-4f32-bbd0-5f1c74b32fa5",
+      "name": "RSS Himalayas",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const appliedLinks = $('Get row(s) in sheet').all()\n  .map(item => item.json['Job URL'])\n  .filter(Boolean);\n\nconst allJobs = $('Filter & Tag Jobs').all();\n\nconst newJobs = allJobs.reverse().filter(item => {\n  if (!item.json.link) return false;\n  return !appliedLinks.includes(item.json.link);\n});\n\nconsole.log('Total in sheet:', appliedLinks.length);\nconsole.log('Total from feeds:', allJobs.length);\nconsole.log('New jobs to apply:', newJobs.length);\n\nreturn newJobs.length > 0\n  ? newJobs\n  : [{ json: { message: 'No new jobs today - all already applied', count: 0 } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -16
+      ],
+      "id": "467c898e-ed6f-4c4c-a058-788c58f1020b",
+      "name": "dedupe"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1M9o3xBhixnL3WlaZHrvHkw4lAObDj0YtwlKao2oNc1s",
+          "mode": "list",
+          "cachedResultName": "Job Applications Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1M9o3xBhixnL3WlaZHrvHkw4lAObDj0YtwlKao2oNc1s/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1M9o3xBhixnL3WlaZHrvHkw4lAObDj0YtwlKao2oNc1s/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        752,
+        -160
+      ],
+      "id": "475337cc-abb5-4cc2-a7b0-74d877bf8682",
+      "name": "Get row(s) in sheet",
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "AWUhEhdgis5tRYyn",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://remotefirstjobs.com/rss/jobs/data.rss",
+        "options": {}
+      },
+      "id": "81e0dc90-e38c-4be9-a109-0db96b6ffe57",
+      "name": "Remote First Jobs",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -400
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://remotefirstjobs.com/rss/jobs/data-science.rss",
+        "options": {}
+      },
+      "id": "fa23ebae-a6df-46c8-bd95-49395053536b",
+      "name": "Remote First Jobs1",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        -576
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily 9AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSSJOBICY",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Remotive",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Himalayas",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Remote First Jobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Remote First Jobs1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Remotive": {
+      "main": [
+        [
+          {
+            "node": "Merge All Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge All Feeds": {
+      "main": [
+        [
+          {
+            "node": "Filter & Tag Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Tag Jobs": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSSJOBICY": {
+      "main": [
+        [
+          {
+            "node": "Merge All Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Himalayas": {
+      "main": [
+        [
+          {
+            "node": "Merge All Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "dedupe": {
+      "main": [
+        [
+          {
+            "node": "Call 'Workflow 2 - AI Scorer & Applicator FINALL'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remote First Jobs": {
+      "main": [
+        [
+          {
+            "node": "Merge All Feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Remote First Jobs1": {
+      "main": [
+        [
+          {
+            "node": "Merge All Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "43b83354-1080-4493-9e33-a1af7be1015c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c0c42d923c90baf0b052b7553d0895c4cce02c9ad32bc9d64d9d0f19b5a6201e"
+  },
+  "id": "ec88C9uRpJqzJpWQUQgaP",
+  "tags": []
+}
